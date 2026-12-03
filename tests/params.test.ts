@@ -149,6 +149,77 @@ describe("FormParams", () => {
     }
   });
 
+  it("matches native decoding for byte escapes and mixed malformed components", () => {
+    const fragments = [
+      "",
+      "+",
+      "%",
+      "%2",
+      "%zz",
+      "%00",
+      "%25",
+      "%2B",
+      "%26",
+      "%3D",
+      "%7F",
+      "%80",
+      "%BF",
+      "%C0%AF",
+      "%C2",
+      "%C2%A2",
+      "%E0%A4%A",
+      "%ED%A0%80",
+      "%EF%BB%BF",
+      "%F0%9F%94%90",
+      "%F4%90%80%80",
+      "\ud800",
+      "a=b",
+      "&&",
+      "?",
+    ];
+    for (let byte = 0; byte < 256; byte++) {
+      const escaped = `%${byte.toString(16).padStart(2, "0")}`;
+      const input = `${escaped}=${escaped}&q=left+${escaped}+right`;
+      same(new FormParams(input), new URLSearchParams(input));
+    }
+    // Mixed literal Unicode is checked against UTF-8 form decoding directly:
+    // Node's native parser differs for some malformed escaped byte prefixes.
+    expect([...new FormParams("q=%80é&bom=%EF%BB%BF&pair=%C2é")]).toEqual([
+      ["q", "\ufffdé"],
+      ["bom", "\ufeff"],
+      ["pair", "\ufffdé"],
+    ]);
+    for (const length of [4095, 4096, 4097, 100000]) {
+      const input = `q=${"a".repeat(length)}%F0%9F%94%90+%FF&tail=1`;
+      same(new FormParams(input), new URLSearchParams(input));
+    }
+    for (const left of fragments) {
+      for (const right of fragments) {
+        const input = `?${left}=${right}&q=${left}${right}&&tail`;
+        same(new FormParams(input), new URLSearchParams(input));
+      }
+    }
+  });
+
+  it("checks the entries receiver immediately and keeps each yielded tuple independent", () => {
+    expect(() => FormParams.prototype.entries.call({} as FormParams)).toThrow(TypeError);
+    const params = new FormParams("a=1&b=2");
+    const iterator = params.entries();
+    params.append("c", "3");
+    const first = iterator.next().value!;
+    first[0] = "changed";
+    expect(params.get("a")).toBe("1");
+    expect([...iterator]).toEqual([
+      ["b", "2"],
+      ["c", "3"],
+    ]);
+    params.append("d", "4");
+    expect(iterator.next()).toEqual({ value: undefined, done: true });
+    const closed = params.entries();
+    for (const _pair of closed) break;
+    expect(closed.next()).toEqual({ value: ["b", "2"], done: false });
+  });
+
   it("constructs from records, iterables and independent copies", () => {
     for (const input of [
       { nil: null, array: [1, 2], missing: undefined },

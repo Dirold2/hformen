@@ -19,6 +19,54 @@ function required(actual: number, minimum: number): void {
 }
 
 /**
+ * @ru Живой итератор пар над общими массивами ключей и значений.
+ * После завершения не возобновляется; прерывание for-of не закрывает итератор.
+ * @en A live pair iterator over shared key and value arrays.
+ * Exhaustion is permanent; breaking out of for-of does not close the iterator.
+ */
+class PairIterator implements IterableIterator<[string, string]> {
+  #keys: string[];
+  #values: string[];
+  #index = 0;
+  #done = false;
+
+  /**
+   * @ru Создаёт итератор без копирования хранилища коллекции.
+   * @en Creates an iterator without copying the collection's storage.
+   * @param keys - The live key array.
+   * @param values - The live value array, aligned with keys.
+   */
+  constructor(keys: string[], values: string[]) {
+    this.#keys = keys;
+    this.#values = values;
+  }
+
+  /**
+   * @ru Возвращает новую пару в текущей позиции либо окончательно завершает обход.
+   * @en Returns a new pair at the current position, or permanently exhausts the iterator.
+   * @returns A fresh key/value tuple, or a completed iterator result.
+   */
+  next(): IteratorResult<[string, string]> {
+    const index = this.#index;
+    if (this.#done || index >= this.#keys.length) {
+      this.#done = true;
+      return { value: undefined, done: true };
+    }
+    this.#index = index + 1;
+    return { value: [this.#keys[index]!, this.#values[index]!], done: false };
+  }
+
+  /**
+   * @ru Возвращает этот же итератор без сброса позиции.
+   * @en Returns this iterator without resetting its position.
+   * @returns This iterator instance.
+   */
+  [Symbol.iterator](): IterableIterator<[string, string]> {
+    return this;
+  }
+}
+
+/**
  * @ru Изменяемые параметры формы с сохранением порядка и повторяющихся ключей.
  * Не является нативным объектом URLSearchParams и не связан с URL.
  * @en Mutable form parameters preserving order and duplicate keys.
@@ -225,7 +273,7 @@ export class FormParams implements Iterable<[string, string]> {
    * @returns An iterator yielding new key/value tuples.
    */
   entries(): IterableIterator<[string, string]> {
-    return this.#iterator((key, value) => [key, value]);
+    return new PairIterator(this.#keys, this.#values);
   }
   /**
    * @ru Создаёт живой итератор ключей, включая дубликаты.

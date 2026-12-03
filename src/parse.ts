@@ -15,6 +15,15 @@ function hex(code: number): number {
 }
 
 /**
+ * @ru Проверяет полноту percent-последовательностей UTF-8 и допустимость кодовых точек.
+ * Исключает избыточные кодировки, суррогаты и значения выше U+10FFFF.
+ * @en Validates complete percent-encoded UTF-8 sequences and Unicode scalar values.
+ * Rejects overlong encodings, surrogates, and values above U+10FFFF.
+ */
+const VALID_ESCAPES =
+  /^(?:[^%]|%[0-7][\dA-Fa-f]|%[Cc][2-9A-Fa-f]%[89ABab][\dA-Fa-f]|%[Dd][\dA-Fa-f]%[89ABab][\dA-Fa-f]|%[Ee]0%[ABab][\dA-Fa-f]%[89ABab][\dA-Fa-f]|%[Ee][1-9ABabEFef](?:%[89ABab][\dA-Fa-f]){2}|%[Ee][Dd]%[89][\dA-Fa-f]%[89ABab][\dA-Fa-f]|%[Ff]0%[9ABab][\dA-Fa-f](?:%[89ABab][\dA-Fa-f]){2}|%[Ff][1-3](?:%[89ABab][\dA-Fa-f]){3}|%[Ff]4%8[\dA-Fa-f](?:%[89ABab][\dA-Fa-f]){2})*$/;
+
+/**
  * @ru Декодирует компонент формы: + в пробел, %HH в байты UTF-8 с заменой ошибок.
  * @en Decodes a form component: + becomes a space and %HH becomes UTF-8 bytes with replacement decoding.
  * @param value - The USVString component to decode.
@@ -22,7 +31,23 @@ function hex(code: number): number {
  */
 function decode(value: string): string {
   if (!/[+%]/.test(value)) return value;
-  const input = encoder.encode(value.replace(/\+/g, " "));
+  const text = value.includes("+") ? value.replace(/\+/g, " ") : value;
+  if (!text.includes("%")) return text;
+  return text.length <= 4096 && VALID_ESCAPES.test(text)
+    ? decodeURIComponent(text)
+    : decodeForgiving(text);
+}
+
+/**
+ * @ru Декодирует percent-байты с заменой некорректного UTF-8 и сохранением U+FEFF.
+ * Некорректные escape остаются буквальными; + должен быть заменён вызывающим кодом.
+ * @en Decodes percent-encoded bytes with UTF-8 replacement decoding, preserving U+FEFF.
+ * Malformed escapes remain literal; the caller must replace + beforehand.
+ * @param value - The USVString component after plus-to-space conversion.
+ * @returns The decoded component without throwing for malformed UTF-8.
+ */
+function decodeForgiving(value: string): string {
+  const input = encoder.encode(value);
   let length = 0;
   for (let i = 0; i < input.length; i++) {
     if (input[i] === 37 && i + 2 < input.length) {
@@ -40,17 +65,36 @@ function decode(value: string): string {
 }
 
 /**
- * @ru Разбирает строку формы, сохраняя порядок и дубликаты; ведущий ? игнорируется.
- * @en Parses a form string, preserving order and duplicates; a leading ? is ignored.
+ * @ru Разбирает строку формы за один проход, сохраняя порядок и дубликаты.
+ * Ведущий ? и пустые сегменты игнорируются; пару разделяет только первый =.
+ * @en Parses a form string in one pass, preserving order and duplicates.
+ * A leading ? and empty segments are ignored; only the first = separates a pair.
  * @param value - The USVString form input.
  * @param append - Receives each decoded key/value pair in input order.
  */
 export function parseForm(value: string, append: (key: string, value: string) => void): void {
-  const source = value.startsWith("?") ? value.slice(1) : value;
-  for (const part of source.split("&")) {
-    if (!part) continue;
-    const equals = part.indexOf("=");
-    if (equals === -1) append(decode(part), "");
-    else append(decode(part.slice(0, equals)), decode(part.slice(equals + 1)));
+  const length = value.length;
+  let start = value.startsWith("?") ? 1 : 0;
+  let equals = -1;
+  let keyEscaped = false;
+  let valueEscaped = false;
+  for (let i = start; i <= length; i++) {
+    const code = value.charCodeAt(i);
+    if (i === length || code === 38) {
+      if (i > start) {
+        const keyEnd = equals < 0 ? i : equals;
+        const key = value.slice(start, keyEnd);
+        const text = equals < 0 ? "" : value.slice(equals + 1, i);
+        append(keyEscaped ? decode(key) : key, valueEscaped ? decode(text) : text);
+      }
+      start = i + 1;
+      equals = -1;
+      keyEscaped = valueEscaped = false;
+    } else if (code === 61 && equals < 0) {
+      equals = i;
+    } else if (code === 43 || code === 37) {
+      if (equals < 0) keyEscaped = true;
+      else valueEscaped = true;
+    }
   }
 }

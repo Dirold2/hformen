@@ -1,6 +1,6 @@
 {
   "name": "hformen",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Dependency-free application/x-www-form-urlencoded serialization with URLSearchParams object-input semantics",
   "license": "MIT",
   "author": "dirold2",

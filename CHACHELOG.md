@@ -1,0 +1,33 @@
+# Changelog
+
+## [0.1.1] - 2026-12-03
+
+### Performance
+
+- Parse form strings in a single pass, detecting pair boundaries, the first `=`, and `+`/`%` in keys and values without allocating an intermediate `split("&")` array.
+- Return components without escapes directly. Replacing `+` with a space no longer requires a UTF-8 buffer.
+- Decode valid percent-encoded UTF-8 with `decodeURIComponent` after validation, without using exceptions to select the decoding path.
+- Keep the forgiving `TextEncoder`/`TextDecoder` path for malformed percent escapes, invalid UTF-8, and components longer than 4096 UTF-16 code units. The length limit bounds regular-expression stack usage.
+- Use a dedicated pair iterator class with shared prototype methods instead of creating closures for each traversal. Preserve live iteration, independent entry arrays, resuming after `break`, and permanent exhaustion after `done`.
+
+### Compatibility and tests
+
+- No public API changes. Production code does not use native `URLSearchParams`.
+- Preserve pair order and duplicates, leading `?` handling, empty segments, `+` conversion, percent decoding, and replacement decoding of invalid UTF-8.
+- Add coverage for all individual escaped bytes, combinations of malformed components, mixed literal Unicode and escaped bytes, long inputs, and pair iterator behavior.
+- All 42 tests passed in Node, Bun, and Deno. Type checking, linting, build, and `git diff --check` passed.
+- The current changes have not yet been validated in browsers.
+
+## [0.1.0] - 2026-12-03
+
+Initial published release.
+
+- `serializeForm()` for serializing records and iterable pairs as `application/x-www-form-urlencoded`.
+- `encodeFormComponent()` for encoding an individual string form component.
+- `FormParams` for parsing form strings, preserving duplicate keys, lookups, mutations, sorting, iteration, and serialization.
+- Parallel key/value arrays and cached repeated `toString()` output, invalidated by mutations.
+- USVString conversion with a single string-hint coercion and lone surrogate replacement. When available, native `toWellFormed()` handles strings of at least 64 UTF-16 code units; other inputs use the internal implementation.
+- A shared TypeScript encoder with deterministic runtime runner selection at module initialization.
+- ESM and TypeScript declarations with no runtime dependencies; English and Russian documentation.
+
+`FormParams` is not a native `URLSearchParams`, is not linked to `URL.searchParams`, and must not rely on automatic body detection in `fetch`. Send its serialized string and set `Content-Type` explicitly.
