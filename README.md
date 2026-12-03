@@ -1,6 +1,6 @@
 # hformen
 
-[English](README.md) · [Русский](https://github.com/Dirold2/hformen/lang/ru/README.md)
+[English](https://github.com/Dirold2/hformen) · [Русский](https://github.com/Dirold2/hformen/blob/main/lang/ru/README.md)
 
 Serialize form bodies and work with mutable query parameters — without runtime dependencies or calling native `URLSearchParams` internally.
 

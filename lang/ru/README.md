@@ -1,6 +1,6 @@
 # hformen
 
-[English](https://github.com/Dirold2/hformen/README.md) · [Русский](README.md)
+[English](https://github.com/Dirold2/hformen) · [Русский](https://github.com/Dirold2/hformen/blob/main/lang/ru/README.md)
 
 Сериализация тел форм и изменяемые query-параметры — без runtime-зависимостей и внутренних вызовов нативного `URLSearchParams`.
 
