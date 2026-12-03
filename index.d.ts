@@ -8,3 +8,4 @@ export { serializeForm } from "./serialize.js";
 export { FormParams } from "./params.js";
 export type { FormParamsInit } from "./params.js";
 export { encodeFormComponent } from "./encode.js";
+//# sourceMappingURL=index.d.ts.map
