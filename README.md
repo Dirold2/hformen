@@ -5,6 +5,7 @@
 Serialize form bodies and work with mutable query parameters — without runtime dependencies or calling native `URLSearchParams` internally.
 
 - **`serializeForm()`** — encode a record or iterable of pairs in one call.
+- **`visitForm()`** — decode a form string directly into a callback, without a parameter collection.
 - **`FormParams`** — parse, search, mutate, iterate and serialize parameters.
 - **`encodeFormComponent()`** — encode an individual string component.
 
@@ -68,6 +69,25 @@ The target is `new URLSearchParams(body).toString()` **object-input semantics**,
 - Symbol conversion errors, malformed entries, getter errors and coercion errors propagate.
 
 Pass objects, not encoded query strings. Use `FormParams` to parse strings. Exact equivalence of arbitrary Proxy traps with the native constructor is not guaranteed.
+
+### `visitForm(input: unknown, append: (key: string, value: string) => void): void`
+
+Synchronously visits decoded pairs in input order without creating a `FormParams`, parallel storage arrays, or pair tuples:
+
+```ts
+import { visitForm } from "hformen";
+
+visitForm("?tag=a&tag=b&q=hello+world", (key, value) => {
+  console.log(key, value);
+});
+// tag a
+// tag b
+// q hello world
+```
+
+Input is coerced once to USVString with a string hint. One leading `?` and empty `&` segments are ignored. The first `=` separates each key and value; duplicate keys are preserved. Decoding uses the same implementation as `FormParams`, including `+` conversion and forgiving percent/UTF-8 decoding. Pass a form/query string, not a full URL.
+
+The callback receives **key, then value** (unlike `FormParams.forEach`). Its return value is ignored; callback errors propagate immediately and stop traversal. Async callbacks are not awaited. The callback is validated before input coercion, including for empty input. Symbol inputs throw.
 
 ### `FormParams`
 
@@ -160,6 +180,9 @@ bun run bench
 
 # Focused run after building:
 BENCH_FILTER="^(login|oauth|filters|checkout|webhook|params-construct-pairs)/" node benchmark/bench.mjs
+
+# Query dictionary: visitForm vs FormParams.forEach and native:
+BENCH_FILTER="params-collect-query" node benchmark/bench.mjs
 
 # Top five sampled allocation sites per scenario (Node only):
 BENCH_FILTER="usv-|encode-|webhook/" BENCH_SITES=1 node benchmark/bench.mjs

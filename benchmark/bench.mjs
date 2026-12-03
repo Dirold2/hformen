@@ -17,7 +17,7 @@ const { default: assert } = isBrowser
 const { spawnSync } = isBrowser ? {} : await import("node:child_process");
 const { Session } = isBrowser || isBun || isDeno ? {} : await import("node:inspector");
 const { fileURLToPath } = isBrowser ? {} : await import("node:url");
-import { FormParams, serializeForm, encodeFormComponent } from "../dist/index.js";
+import { FormParams, serializeForm, encodeFormComponent, visitForm } from "../dist/index.js";
 import { usv } from "../dist/convert.js";
 const constructors = { native: URLSearchParams, hformen: FormParams };
 
@@ -112,6 +112,8 @@ const methods = [
   ...["set", "delete"].flatMap((method) =>
     ["first", "last", "missing", "duplicates"].map((position) => `${method}-only-${position}`),
   ),
+  "collect-query",
+  "collect-query-params",
   "query-auth",
   "get",
   "has",
@@ -171,6 +173,26 @@ function componentOperation(spec) {
 }
 
 function methodOperation(Constructor, method) {
+  if (method === "collect-query" || method === "collect-query-params")
+    return () => {
+      const query = Object.create(null);
+      const input = "tag=a&tag=b&q=hello+world";
+      if (Constructor === FormParams && method === "collect-query")
+        visitForm(input, (key, value) => {
+          const previous = query[key];
+          if (previous === undefined) query[key] = value;
+          else if (Array.isArray(previous)) previous.push(value);
+          else query[key] = [previous, value];
+        });
+      else
+        new Constructor(input).forEach((value, key) => {
+          const previous = query[key];
+          if (previous === undefined) query[key] = value;
+          else if (Array.isArray(previous)) previous.push(value);
+          else query[key] = [previous, value];
+        });
+      return query;
+    };
   if (method === "query-auth")
     return () => {
       const params = new Constructor("tag=a&tag=b&q=hello+world&unicode=%F0%9F%94%90");

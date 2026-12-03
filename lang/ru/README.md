@@ -5,6 +5,7 @@
 Сериализация тел форм и изменяемые query-параметры — без runtime-зависимостей и внутренних вызовов нативного `URLSearchParams`.
 
 - **`serializeForm()`** — кодирование записи или итерируемых пар одним вызовом.
+- **`visitForm()`** — разбор строки формы прямо в callback, без промежуточной коллекции параметров.
 - **`FormParams`** — разбор, поиск, изменение, обход и сериализация параметров.
 - **`encodeFormComponent()`** — кодирование отдельного строкового компонента.
 
@@ -68,6 +69,25 @@ serializeForm([
 - Ошибки преобразования Symbol, некорректные пары, ошибки getters и coercion передаются вызывающему коду.
 
 Передавайте объекты, а не закодированные query-строки. Для разбора строк используйте `FormParams`. Точное совпадение произвольных Proxy traps с нативным конструктором не гарантируется.
+
+### `visitForm(input: unknown, append: (key: string, value: string) => void): void`
+
+Синхронно передаёт декодированные пары в порядке входа, не создавая `FormParams`, массивы его хранилища или кортежи пар:
+
+```ts
+import { visitForm } from "hformen";
+
+visitForm("?tag=a&tag=b&q=hello+world", (key, value) => {
+  console.log(key, value);
+});
+// tag a
+// tag b
+// q hello world
+```
+
+Вход один раз преобразуется в USVString со строковой подсказкой. Один ведущий `?` и пустые сегменты между `&` игнорируются. Ключ и значение разделяет первый `=`, повторяющиеся ключи сохраняются. Используется тот же декодер, что и в `FormParams`: `+` становится пробелом, percent-encoding и UTF-8 декодируются с заменой ошибок. Передавайте строку формы/query, не полный URL.
+
+Callback получает **сначала ключ, затем значение** (в отличие от `FormParams.forEach`). Возвращаемое значение игнорируется; исключение сразу передаётся вызывающему коду и останавливает обход. Асинхронные callbacks не ожидаются. Проверка callback выполняется до преобразования входа, в том числе для пустой строки. Входной Symbol вызывает исключение.
 
 ### `FormParams`
 
@@ -160,6 +180,9 @@ bun run bench
 
 # Выборочный прогон после сборки:
 BENCH_FILTER="^(login|oauth|filters|checkout|webhook|params-construct-pairs)/" node benchmark/bench.mjs
+
+# Сбор query-объекта: visitForm против FormParams.forEach и native:
+BENCH_FILTER="params-collect-query" node benchmark/bench.mjs
 
 # Пять основных sampled allocation sites на сценарий (только Node):
 BENCH_FILTER="usv-|encode-|webhook/" BENCH_SITES=1 node benchmark/bench.mjs

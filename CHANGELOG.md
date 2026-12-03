@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3] - 2026-12-03
+
+### Added
+
+- `visitForm(input, append)` synchronously visits decoded key/value pairs without constructing `FormParams`, its storage arrays, or pair tuples. It shares the existing parser and forgiving decoder, preserving order, duplicates, USVString coercion, and leading `?` handling.
+- Regression tests for callback validation, coercion, malformed escapes and UTF-8, reentrant parsing, and immediate callback error propagation.
+- Query-dictionary collection benchmarks comparing direct visiting with `FormParams.forEach()` and native `URLSearchParams`.
+
 ## [0.1.2] - 2026-12-03
 
 ### Performance

@@ -1,3 +1,5 @@
+import { usv } from "./convert.js";
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
@@ -69,10 +71,16 @@ function decodeForgiving(value: string): string {
  * @en Parses a form string in one pass, preserving order and duplicates.
  * A leading ? and empty segments are ignored; only the first = separates a pair.
  * @param value - The USVString form input.
- * @param keys - Receives decoded keys in input order.
- * @param values - Receives decoded values aligned with keys.
+ * @param keys - Receives decoded keys, or a callback receiving each key and value.
+ * @param values - Receives decoded values when keys is an array.
  */
-export function parseForm(value: string, keys: string[], values: string[]): void {
+export function parseForm(value: string, append: (key: string, value: string) => void): void;
+export function parseForm(value: string, keys: string[], values: string[]): void;
+export function parseForm(
+  value: string,
+  keys: string[] | ((key: string, value: string) => void),
+  values?: string[],
+): void {
   const length = value.length;
   let start = value.startsWith("?") ? 1 : 0;
   let equals = -1;
@@ -85,8 +93,13 @@ export function parseForm(value: string, keys: string[], values: string[]): void
         const keyEnd = equals < 0 ? i : equals;
         const key = value.slice(start, keyEnd);
         const text = equals < 0 ? "" : value.slice(equals + 1, i);
-        keys.push(keyEscaped ? decode(key) : key);
-        values.push(valueEscaped ? decode(text) : text);
+        const decodedKey = keyEscaped ? decode(key) : key;
+        const decodedValue = valueEscaped ? decode(text) : text;
+        if (typeof keys === "function") keys(decodedKey, decodedValue);
+        else {
+          keys.push(decodedKey);
+          values!.push(decodedValue);
+        }
       }
       start = i + 1;
       equals = -1;
@@ -98,4 +111,19 @@ export function parseForm(value: string, keys: string[], values: string[]): void
       else valueEscaped = true;
     }
   }
+}
+
+/**
+ * @ru Синхронно разбирает строку формы, передавая пары в callback без создания коллекции.
+ * Сохраняет порядок и дубликаты; игнорирует один ведущий ? и пустые сегменты.
+ * @en Synchronously parses a form string, passing pairs to a callback without creating a collection.
+ * Preserves order and duplicates; ignores one leading ? and empty segments.
+ * @param input - Input coerced once to USVString with a string hint; not a full URL.
+ * @param append - Called with each decoded key and value, in that order. Return values are ignored.
+ * @throws {TypeError} If append is not callable or input string coercion fails.
+ * @throws Propagates callback errors immediately, without visiting subsequent pairs.
+ */
+export function visitForm(input: unknown, append: (key: string, value: string) => void): void {
+  if (typeof append !== "function") throw new TypeError("Callback must be callable");
+  parseForm(usv(input), append);
 }
