@@ -30,8 +30,7 @@ const VALID_ESCAPES =
  * @returns The decoded component; malformed percent escapes remain literal.
  */
 function decode(value: string): string {
-  if (!/[+%]/.test(value)) return value;
-  const text = value.includes("+") ? value.replace(/\+/g, " ") : value;
+  const text = value.includes("+") ? value.replaceAll("+", " ") : value;
   if (!text.includes("%")) return text;
   return text.length <= 4096 && VALID_ESCAPES.test(text)
     ? decodeURIComponent(text)
@@ -70,22 +69,24 @@ function decodeForgiving(value: string): string {
  * @en Parses a form string in one pass, preserving order and duplicates.
  * A leading ? and empty segments are ignored; only the first = separates a pair.
  * @param value - The USVString form input.
- * @param append - Receives each decoded key/value pair in input order.
+ * @param keys - Receives decoded keys in input order.
+ * @param values - Receives decoded values aligned with keys.
  */
-export function parseForm(value: string, append: (key: string, value: string) => void): void {
+export function parseForm(value: string, keys: string[], values: string[]): void {
   const length = value.length;
   let start = value.startsWith("?") ? 1 : 0;
   let equals = -1;
   let keyEscaped = false;
   let valueEscaped = false;
   for (let i = start; i <= length; i++) {
-    const code = value.charCodeAt(i);
+    const code = i === length ? 38 : value.charCodeAt(i);
     if (i === length || code === 38) {
       if (i > start) {
         const keyEnd = equals < 0 ? i : equals;
         const key = value.slice(start, keyEnd);
         const text = equals < 0 ? "" : value.slice(equals + 1, i);
-        append(keyEscaped ? decode(key) : key, valueEscaped ? decode(text) : text);
+        keys.push(keyEscaped ? decode(key) : key);
+        values.push(valueEscaped ? decode(text) : text);
       }
       start = i + 1;
       equals = -1;

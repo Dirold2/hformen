@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.2] - 2026-12-03
+
+### Performance
+
+- Parse string inputs directly into the parallel key/value arrays, without allocating a constructor callback or invoking it for every pair. Record and iterable conversion keep the existing callback path.
+- Skip redundant escape detection for components already marked by the parser, and replace plus signs with `replaceAll` before percent decoding.
+- Avoid reading a UTF-16 code unit beyond the input boundary at the final pair.
+
+### Tests
+
+- Cover query-auth parsing, `set`, duplicate removal, serialization, live iteration, malformed escapes, Unicode, and lone surrogates against the native baseline.
+- Add `params-query-auth` to the existing benchmark for the complete parse → set → serialize operation.
+- All 43 tests pass in Node, Bun, and Deno. Browser performance has not been measured for these changes.
+
 ## [0.1.1] - 2026-12-03
 
 ### Performance

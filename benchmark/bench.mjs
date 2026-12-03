@@ -112,6 +112,7 @@ const methods = [
   ...["set", "delete"].flatMap((method) =>
     ["first", "last", "missing", "duplicates"].map((position) => `${method}-only-${position}`),
   ),
+  "query-auth",
   "get",
   "has",
   "getAll",
@@ -170,6 +171,12 @@ function componentOperation(spec) {
 }
 
 function methodOperation(Constructor, method) {
+  if (method === "query-auth")
+    return () => {
+      const params = new Constructor("tag=a&tag=b&q=hello+world&unicode=%F0%9F%94%90");
+      params.set("api-key", "test + 🔐");
+      return params.toString();
+    };
   if (method.startsWith("normalize-")) {
     const input = normalizationInputs[method.slice("normalize-".length)];
     const params = new Constructor([["q", input]]);

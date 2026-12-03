@@ -1,7 +1,7 @@
 {
   "name": "hformen",
-  "version": "0.1.1",
-  "description": "Dependency-free application/x-www-form-urlencoded serialization with URLSearchParams object-input semantics",
+  "version": "0.1.2",
+  "description": "Dependency-free application/x-www-form-urlencoded parsing, serialization, and mutable parameters with URLSearchParams-compatible semantics",
   "license": "MIT",
   "author": "dirold2",
   "repository": {

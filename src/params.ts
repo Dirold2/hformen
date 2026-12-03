@@ -84,13 +84,12 @@ export class FormParams implements Iterable<[string, string]> {
    */
   constructor(init?: FormParamsInit) {
     if (init === undefined) return;
-    const append = (key: string, value: string) => {
-      this.#keys.push(key);
-      this.#values.push(value);
-    };
-    if (init !== null && (typeof init === "object" || typeof init === "function"))
-      visitPairs(init, append);
-    else parseForm(usv(init), append);
+    if (init !== null && (typeof init === "object" || typeof init === "function")) {
+      visitPairs(init, (key, value) => {
+        this.#keys.push(key);
+        this.#values.push(value);
+      });
+    } else parseForm(usv(init), this.#keys, this.#values);
   }
   /**
    * @ru Возвращает количество пар, включая повторяющиеся ключи.

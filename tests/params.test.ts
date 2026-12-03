@@ -149,6 +149,30 @@ describe("FormParams", () => {
     }
   });
 
+  it("preserves query-auth semantics across decoding, set, and serialization", () => {
+    for (const input of [
+      "",
+      "?",
+      "&&",
+      "flag&=value&empty=&tail&",
+      "tag=a&tag=b&q=hello+world&unicode=%F0%9F%94%90",
+      "api-key=old&tag=a&api%2Dkey=duplicate&tail=1",
+      "q=%20+%2b%25%26%3d&bad=%FF&bom=%EF%BB%BF",
+      "?api-key=%ED%A0%80&literal=🔐&q=\ud800",
+    ]) {
+      const actual = new FormParams(input);
+      const expected = new URLSearchParams(input);
+      const iterator = actual.entries();
+      actual.set("api-key", "test + 🔐\ud800");
+      expected.set("api-key", "test + 🔐\ud800");
+      same(actual, expected);
+      expect([...iterator]).toEqual([...expected]);
+      actual.delete("api-key");
+      expected.delete("api-key");
+      same(actual, expected);
+    }
+  });
+
   it("matches native decoding for byte escapes and mixed malformed components", () => {
     const fragments = [
       "",
